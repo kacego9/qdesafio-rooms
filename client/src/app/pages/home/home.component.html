@@ -1,0 +1,47 @@
+<section class="home">
+  <div class="home-content">
+    <div class="badge">{{ 'home.badge' | t }}</div>
+
+    <h1 class="title">
+      <span class="t1">{{ 'home.title1' | t }}</span>
+      <span class="t2"><span class="gradient">{{ 'home.title2' | t }}</span></span>
+    </h1>
+
+    <p class="subtitle">{{ 'home.subtitle' | t }}</p>
+
+    <div class="features">
+      <div class="feat">
+        <span class="fe">🌐</span>
+        <span class="ft">{{ 'home.feature.rooms' | t }}</span>
+      </div>
+      <div class="feat">
+        <span class="fe">⚡</span>
+        <span class="ft">{{ 'home.feature.realtime' | t }}</span>
+      </div>
+      <div class="feat">
+        <span class="fe">⚖️</span>
+        <span class="ft">{{ 'home.feature.fairgrid' | t }}</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" (click)="goCreate()">
+        <span class="btn-icon">🎯</span>
+        <span>{{ 'home.createRoom' | t }}</span>
+      </button>
+      <button class="btn secondary" (click)="goJoin()">
+        <span class="btn-icon">🔑</span>
+        <span>{{ 'home.joinRoom' | t }}</span>
+      </button>
+    </div>
+
+    <div class="floating" aria-hidden="true">
+      <span style="--d:0s;--x:10%;--y:20%">🎯</span>
+      <span style="--d:1.2s;--x:85%;--y:15%">🎮</span>
+      <span style="--d:2.4s;--x:15%;--y:80%">🏆</span>
+      <span style="--d:.6s;--x:80%;--y:75%">⚡</span>
+      <span style="--d:1.8s;--x:50%;--y:90%">🔥</span>
+      <span style="--d:3s;--x:90%;--y:45%">✨</span>
+    </div>
+  </div>
+</section>

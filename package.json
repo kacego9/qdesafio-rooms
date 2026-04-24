@@ -1,0 +1,14 @@
+{
+  "name": "qdesafio-rooms",
+  "version": "1.0.0",
+  "description": "Multiplayer find-the-odd-emoji with online rooms",
+  "private": true,
+  "scripts": {
+    "install:all": "cd server && npm install && cd ../client && npm install",
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm start",
+    "build:server": "cd server && npm run build",
+    "build:client": "cd client && npm run build",
+    "build": "npm run build:server && npm run build:client"
+  }
+}

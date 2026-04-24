@@ -1,0 +1,304 @@
+<!-- ============================================================
+     LOBBY
+     ============================================================ -->
+<section *ngIf="state && phase === 'lobby'" class="stage lobby-stage">
+  <div class="lobby-grid">
+    <!-- Panel izq: código + configuración -->
+    <div class="lobby-main">
+      <!-- Código destacado -->
+      <div class="code-hero">
+        <div class="code-tag">{{ 'lobby.code' | t }}</div>
+        <div class="code-big">{{ state.code }}</div>
+        <div class="code-actions">
+          <button class="code-copy" (click)="copyCode()">
+            <span *ngIf="!copied">📋 {{ 'lobby.copyCode' | t }}</span>
+            <span *ngIf="copied">✓ {{ 'lobby.copied' | t }}</span>
+          </button>
+        </div>
+        <div class="code-hint">{{ 'lobby.share' | t }}</div>
+      </div>
+
+      <!-- Configuración (solo host interactúa, el resto lo ve read-only) -->
+      <div class="settings-card">
+        <h3>{{ 'lobby.settings' | t }}</h3>
+        <p class="host-only" *ngIf="!isHost">{{ 'lobby.hostOnly' | t }}</p>
+
+        <!-- Dificultad -->
+        <div class="setting-group">
+          <label>{{ 'lobby.difficulty' | t }}</label>
+          <div class="diff-grid">
+            <button
+              type="button"
+              class="diff-card"
+              *ngFor="let d of difficulties"
+              [class.active]="state.settings.difficultyId === d.id"
+              [disabled]="!isHost"
+              (click)="selectDifficulty(d.id)"
+            >
+              <div class="de">{{ d.emoji }}</div>
+              <div class="dl">{{ d.labelKey | t }}</div>
+              <div class="dd">{{ d.descKey | t }}</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Rondas -->
+        <div class="setting-group">
+          <label>{{ 'lobby.rounds' | t }}</label>
+          <div class="rounds-row">
+            <button
+              type="button"
+              class="round-chip"
+              *ngFor="let n of roundOptions"
+              [class.active]="state.settings.totalRounds === n"
+              [disabled]="!isHost"
+              (click)="selectRounds(n)"
+            >{{ n }}</button>
+          </div>
+        </div>
+
+        <!-- Start / waiting -->
+        <button *ngIf="isHost" class="start-btn" (click)="startGame()">
+          ▶ {{ 'lobby.startGame' | t }}
+        </button>
+        <div *ngIf="!isHost" class="waiting-host">
+          <div class="wh-spinner"></div>
+          <span>{{ 'lobby.waitingForHost' | t }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel der: jugadores -->
+    <div class="lobby-players">
+      <h3>
+        {{ 'lobby.players' | t }}
+        <span class="count">{{ state.players.length }}</span>
+      </h3>
+      <div class="players-list">
+        <div
+          class="player-card"
+          *ngFor="let p of state.players; trackBy: trackPlayer"
+          [style.--pc]="p.color"
+          [class.host]="p.isHost"
+          [class.you]="p.id === roomService.myId"
+        >
+          <div class="pc-avatar" [style.background]="p.color">{{ p.avatar }}</div>
+          <div class="pc-info">
+            <div class="pc-name">
+              {{ p.name }}
+              <span class="pc-you" *ngIf="p.id === roomService.myId">({{ 'common.you' | t }})</span>
+            </div>
+            <div class="pc-badge" *ngIf="p.isHost">👑 {{ 'lobby.host' | t }}</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="leave-btn" (click)="leaveRoom()">← {{ 'lobby.leave' | t }}</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     COUNTDOWN
+     ============================================================ -->
+<section *ngIf="state && phase === 'countdown'" class="stage countdown-stage">
+  <div class="cd-content">
+    <div class="cd-tag">{{ 'countdown.roundOf' | t : { current: state.currentRoundNumber, total: state.settings.totalRounds } }}</div>
+    <div class="cd-label">{{ 'countdown.getReady' | t }}</div>
+    <div class="cd-number" [attr.data-n]="countdownValue">{{ countdownValue }}</div>
+  </div>
+</section>
+
+<!-- ============================================================
+     PLAYING
+     ============================================================ -->
+<section *ngIf="state && phase === 'playing'" class="stage playing-stage">
+  <!-- Barra superior -->
+  <header class="game-header">
+    <div class="h-left">
+      <div class="round-pill">
+        {{ 'playing.roundLabel' | t }} {{ state.currentRoundNumber }}/{{ state.settings.totalRounds }}
+      </div>
+    </div>
+
+    <div class="h-center">
+      <div class="time-ring" [class.danger]="timeRemaining <= 3">
+        <svg viewBox="0 0 60 60" class="ring-svg">
+          <circle cx="30" cy="30" r="26" class="ring-bg"></circle>
+          <circle cx="30" cy="30" r="26" class="ring-progress"
+                  [style.stroke-dashoffset]="163.4 - (163.4 * timePercent / 100)"></circle>
+        </svg>
+        <span class="time-text">{{ timeRemaining }}</span>
+      </div>
+    </div>
+
+    <div class="h-right">
+      <div class="answered-count">
+        {{ howManyAnswered }} / {{ totalConnected }}
+      </div>
+    </div>
+  </header>
+
+  <!-- Feedback -->
+  <div class="feedback-bar">
+    <div *ngIf="!youAnswered" class="fb-neutral">
+      {{ 'playing.findDifferent' | t }}
+    </div>
+    <div *ngIf="youAnswered" class="fb-msg" [class.correct]="youAnsweredCorrect" [class.incorrect]="!youAnsweredCorrect">
+      <span *ngIf="youAnsweredCorrect">✓ {{ 'playing.correct' | t }}</span>
+      <span *ngIf="!youAnsweredCorrect">✗ {{ 'playing.incorrect' | t }}</span>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="!imagesLoaded" class="loading-center">
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- Grid -->
+  <div class="board-wrapper" *ngIf="imagesLoaded && currentRound">
+    <div class="board"
+         [style.width.px]="boardWidth"
+         [style.height.px]="boardHeight">
+
+      <!-- Celdas repetidas -->
+      <img
+        *ngFor="let cell of gridCells; trackBy: trackByPosition"
+        [src]="currentRound.urlRepeat"
+        class="cell-img"
+        [class.wrong-pick]="youSelectedPosition === cell.position && !youAnsweredCorrect"
+        [class.disabled]="youAnswered"
+        [style.top]="cell.top"
+        [style.left]="cell.left"
+        [style.width.px]="imageSize"
+        [style.height.px]="imageSize"
+        (click)="cell.position !== currentRound.uniquePosition && selectCell(cell.position, false)"
+        draggable="false"
+        alt="emoji"
+      />
+
+      <!-- Celda única -->
+      <img
+        [src]="currentRound.urlUnique"
+        class="cell-img unique"
+        [class.correct-pick]="youSelectedPosition === currentRound.uniquePosition"
+        [class.disabled]="youAnswered"
+        [style.top]="uniqueCellPos().top"
+        [style.left]="uniqueCellPos().left"
+        [style.width.px]="imageSize"
+        [style.height.px]="imageSize"
+        (click)="selectCell(currentRound.uniquePosition, true)"
+        draggable="false"
+        alt="unique emoji"
+      />
+    </div>
+  </div>
+
+  <!-- Mini leaderboard flotante -->
+  <div class="mini-leaderboard" *ngIf="state.players.length > 1">
+    <div class="ml-player"
+         *ngFor="let p of sortedPlayers; trackBy: trackPlayer"
+         [style.--pc]="p.color"
+         [class.me]="p.id === roomService.myId">
+      <span class="ml-av" [style.background]="p.color">{{ p.avatar }}</span>
+      <span class="ml-name">{{ p.name }}</span>
+      <span class="ml-icon">{{ getPlayerIcon(p) }}</span>
+      <span class="ml-score">{{ p.score }}</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     ROUND RESULT (leaderboard entre rondas)
+     ============================================================ -->
+<section *ngIf="state && phase === 'roundResult'" class="stage result-stage">
+  <div class="result-card">
+    <div class="rc-head">
+      <div class="rc-tag">
+        {{ 'playing.roundLabel' | t }} {{ state.currentRoundNumber }} / {{ state.settings.totalRounds }}
+      </div>
+      <h2>{{ 'round.results' | t }}</h2>
+    </div>
+
+    <div class="rc-list">
+      <div class="rc-row"
+           *ngFor="let p of sortedPlayers; let i = index; trackBy: trackPlayer"
+           [style.--pc]="p.color"
+           [class.first]="i === 0"
+           [class.me]="p.id === roomService.myId">
+        <div class="rc-rank">{{ i + 1 }}</div>
+        <div class="rc-avatar" [style.background]="p.color">{{ p.avatar }}</div>
+        <div class="rc-info">
+          <div class="rc-name">
+            {{ p.name }}
+            <span class="rc-you" *ngIf="p.id === roomService.myId">({{ 'common.you' | t }})</span>
+          </div>
+          <div class="rc-stats">
+            <span class="rc-icon">{{ getPlayerIcon(p) }}</span>
+            <span class="rc-time">{{ getPlayerResponseTime(p) }}</span>
+          </div>
+        </div>
+        <div class="rc-score">{{ p.score }}</div>
+      </div>
+    </div>
+
+    <button *ngIf="isHost && state.currentRoundNumber < state.settings.totalRounds"
+            class="rc-next" (click)="nextRound()">
+      {{ 'round.nextRound' | t }} →
+    </button>
+    <button *ngIf="isHost && state.currentRoundNumber >= state.settings.totalRounds"
+            class="rc-next" (click)="nextRound()">
+      🏆 {{ 'round.showFinal' | t }}
+    </button>
+    <div *ngIf="!isHost" class="waiting-host">
+      <div class="wh-spinner"></div>
+      <span>{{ 'lobby.waitingForHost' | t }}</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     FINAL
+     ============================================================ -->
+<section *ngIf="state && phase === 'final'" class="stage final-stage">
+  <div class="final-wrap">
+    <div class="winner-section" *ngIf="winner" [style.--pc]="winner.color">
+      <div class="confetti">
+        <span *ngFor="let _ of [].constructor(30); let i = index"
+              [style.--i]="i"
+              [style.--d]="i * 0.15"></span>
+      </div>
+
+      <div class="winner-crown">👑</div>
+      <div class="winner-label">{{ 'final.winner' | t }}</div>
+      <div class="winner-avatar" [style.background]="winner.color">{{ winner.avatar }}</div>
+      <div class="winner-name">{{ winner.name }}</div>
+      <div class="winner-score">{{ winner.score }} <span>{{ 'round.points' | t }}</span></div>
+    </div>
+
+    <div class="final-podium">
+      <div class="pod-slot"
+           *ngFor="let p of finalRanking; let i = index; trackBy: trackPlayer"
+           [style.--pc]="p.color"
+           [class.p1]="i === 0">
+        <div class="pod-av" [style.background]="p.color">{{ p.avatar }}</div>
+        <div class="pod-name">{{ p.name }}</div>
+        <div class="pod-score">{{ p.score }} {{ 'round.points' | t }}</div>
+        <div class="pod-stats">✓ {{ p.correctAnswers }} · ✕ {{ p.wrongAnswers }}</div>
+        <div class="pod-rank">#{{ i + 1 }}</div>
+      </div>
+    </div>
+
+    <div class="final-actions">
+      <button *ngIf="isHost" class="f-btn primary" (click)="playAgain()">
+        🔁 {{ 'final.playAgain' | t }}
+      </button>
+      <button class="f-btn secondary" (click)="newRoom()">
+        ➕ {{ 'final.newRoom' | t }}
+      </button>
+      <button class="f-btn secondary" (click)="goHome()">
+        🏠 {{ 'final.home' | t }}
+      </button>
+    </div>
+  </div>
+</section>
